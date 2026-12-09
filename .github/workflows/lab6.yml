@@ -1,4 +1,5 @@
 name: Lab 6 CI and deployment
+
 on:
   push:
   workflow_dispatch:
@@ -6,18 +7,24 @@ on:
       variant:
         description: Prepared build to test
         type: choice
-        options: [healthy, broken]
+        options:
+          - healthy
+          - broken
         default: healthy
+
 permissions:
   contents: read
+
 jobs:
   check-and-stage:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       VARIANT: ${{ inputs.variant || 'healthy' }}
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Build candidate image
         shell: bash
         run: |
@@ -25,28 +32,32 @@ jobs:
           if [ "$VARIANT" = broken ]; then broken=true; fi
           docker build --build-arg BUILD_ID="$GITHUB_SHA-$GITHUB_RUN_ID-$VARIANT" --build-arg BROKEN="$broken" -t lab6:candidate .
           docker image inspect lab6:candidate --format '{{.Id}}' > image-id.txt
+
       - name: Test candidate image
         shell: bash
         run: |
           set -o pipefail
           docker run -d --name lab6-test -p 127.0.0.1:8080:8080 lab6:candidate
           python3 test_probe.py 2>&1 | tee test-report.txt
+
       - name: Deploy same image to temporary staging
         shell: bash
         run: |
-          docker logs lab6-test > test-container.log 2>&1
+          docker logs lab6-test > test-container.log 2>&1 || true
           docker rm -f lab6-test
           docker run -d --name lab6-stage -p 127.0.0.1:8080:8080 lab6:candidate
           docker inspect lab6-stage --format '{{.Image}}' > deployed-image-id.txt
           diff image-id.txt deployed-image-id.txt
           python3 test_probe.py > smoke-report.txt 2>&1
           echo 'Temporary staging passed. Runner cleanup removes this service.' >> smoke-report.txt
+
       - name: Capture evidence
         if: always()
         shell: bash
         run: |
           if docker inspect lab6-test >/dev/null 2>&1; then docker logs lab6-test > test-container.log 2>&1; fi
           docker logs lab6-stage > staging-container.log 2>&1 || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,7 +66,8 @@ jobs:
             *-report.txt
             *image-id.txt
             *-container.log
-            retention-days: 7
+          retention-days: 7
+
       - name: Clean up temporary containers
         if: always()
         run: |
