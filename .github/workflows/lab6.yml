@@ -34,21 +34,29 @@ jobs:
           docker image inspect lab6:candidate --format '{{.Id}}' > image-id.txt
 
       - name: Test candidate image
-  shell: bash
-  run: |
-    set -o pipefail
-    docker run -d --name lab6-test -p 127.0.0.1:8080:8080 lab6:candidate
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run -d --name lab6-test -p 127.0.0.1:8080:8080 lab6:candidate
 
-    for i in {1..15}; do
-      if curl -fsS http://127.0.0.1:8080/health; then
-        echo "Application is ready"
-        break
-      fi
-      echo "Waiting for application..."
-      sleep 2
-    done
+          ready=false
+          for i in {1..15}; do
+            if curl -fsS http://127.0.0.1:8080/health; then
+              echo "Application is ready"
+              ready=true
+              break
+            fi
+            echo "Waiting for application..."
+            sleep 2
+          done
 
-    python3 test_probe.py 2>&1 | tee test-report.txt
+          if [ "$ready" = false ]; then
+            echo "Application did not become ready"
+            docker logs lab6-test
+            exit 1
+          fi
+
+          python3 test_probe.py 2>&1 | tee test-report.txt
 
       - name: Deploy same image to temporary staging
         shell: bash
