@@ -57,9 +57,8 @@ jobs:
             *-container.log
             retention-days: 7
       - name: Clean up temporary containers
-       if: always()
-        run: |
-          docker rm -f lab6-test lab6-stage || true
+      
+          
 
         if: always()
         run: |
